@@ -30,7 +30,7 @@ Livres EPUB (sans DRM), TXT et Markdown, et les feuilles tapées. Taille, interl
 |---|---|
 | `js/machine.js` | mise en page du texte et dessin de la machine |
 | `js/keyboard.js` | clavier à l'écran |
-| `js/audio.js`, `js/samples.js` | sons, enregistrements |
+| `js/audio.js`, `js/samples.js`, `js/ambiances.js` | sons, enregistrements |
 | `js/reader.js`, `js/import.js` | liseuse et ouverture des livres |
 | `js/store.js` | sauvegarde locale |
 | `js/main.js` | barre d'outils, panneaux, clavier physique |

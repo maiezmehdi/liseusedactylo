@@ -1,4 +1,4 @@
-/* Sons de la machine : vrais enregistrements (js/samples.js), ambiances synthétisées. */
+/* Sons de la machine : vrais enregistrements (js/samples.js et js/ambiances.js). */
 window.App = window.App || {};
 App.audio = (() => {
   let ctx, master, dry, wet, ambGain, buffers = null, color, ambience = null, ambKind = 'off';
@@ -13,33 +13,6 @@ App.audio = (() => {
   };
 
   const rnd = (a, b) => a + Math.random() * (b - a);
-
-  function make(seconds, fill) {
-    const n = Math.floor(seconds * ctx.sampleRate), b = ctx.createBuffer(1, n, ctx.sampleRate);
-    fill(b.getChannelData(0), ctx.sampleRate);
-    return b;
-  }
-  /* Ajoute un bruit filtré (passe-bande grossier) qui décroît, à partir de l'instant t0. */
-  function noise(d, sr, t0, gain, tau, low, high) {
-    let lp = 0, hp = 0;
-    const a = 1 - Math.exp(-2 * Math.PI * high / sr), b = 1 - Math.exp(-2 * Math.PI * low / sr);
-    const end = Math.min(d.length, Math.floor((t0 + tau * 7) * sr));
-    for (let i = Math.floor(t0 * sr); i < end; i++) {
-      const t = i / sr - t0;
-      lp += a * (Math.random() * 2 - 1 - lp);
-      hp += b * (lp - hp);
-      d[i] += (lp - hp) * gain * Math.exp(-t / tau);
-    }
-  }
-  function tone(d, sr, t0, f, gain, tau, bend = 0) {
-    const end = Math.min(d.length, Math.floor((t0 + tau * 8) * sr));
-    let ph = 0;
-    for (let i = Math.floor(t0 * sr); i < end; i++) {
-      const t = i / sr - t0;
-      ph += 2 * Math.PI * f * (1 + bend * Math.exp(-t / .008)) / sr;
-      d[i] += Math.sin(ph) * gain * Math.exp(-t / tau) * Math.min(1, t * 4000);
-    }
-  }
 
   /* Décodage dès le chargement, pour que la toute première touche sonne déjà. */
   const lastPick = {};
@@ -58,7 +31,6 @@ App.audio = (() => {
   })();
   function build() {
     buffers = buffers || {};
-    buffers.lamp = [make(.12, (d, sr) => { noise(d, sr, 0, .6, .002, 1800, 8000); noise(d, sr, .035, .8, .005, 500, 3500); tone(d, sr, .035, 420, .2, .01); })];
     color = ctx.createBiquadFilter(); color.connect(dry); tint();
   }
   function tint() {
@@ -120,65 +92,43 @@ App.audio = (() => {
     s.start(ctx.currentTime + delay);
   }
 
-  /* Ambiances : boucles de quelques secondes, raccordées en fondu pour ne pas s'entendre. */
-  function loop(seconds, fill) {
-    const sr = ctx.sampleRate, n = seconds * sr, f = Math.floor(sr * .5), raw = new Float32Array(n + f);
-    fill(raw, sr);
-    const b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = i < f ? raw[i] * (i / f) + raw[n + i] * (1 - i / f) : raw[i];
-    let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
-    if (!(peak <= .6)) for (let i = 0; i < n; i++) d[i] = isFinite(peak) ? d[i] * .6 / peak : 0;   // plafond de sécurité
-    return b;
+  /* Ambiances : le fichier n'est chargé que si on en choisit une. */
+  const ambBuf = {}; let ambFile;
+  function loadAmb(kind) {
+    ambFile ||= new Promise((res, rej) => {
+      const t = document.createElement('script'); t.src = 'js/ambiances.js';
+      t.onload = res; t.onerror = () => { ambFile = null; t.remove(); rej(Error('ambiances')); }; document.head.append(t);
+    });
+    return ambBuf[kind] ||= ambFile.then(() => new Promise((res, rej) => {
+      const a = App.ambiances[kind], s = atob(a.data), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      ctx.decodeAudioData(u.buffer, buffer => res({ buffer, length: a.length }), rej);
+    })).catch(e => { delete ambBuf[kind]; throw e; });
   }
-  const AMB = {
-    pluie: () => loop(9, (d, sr) => {
-      let a = 0, b = 0;
-      for (let i = 0; i < d.length; i++) {
-        const w = Math.random() * 2 - 1;
-        a += .22 * (w - a); b += .02 * (a - b);
-        d[i] = (a - b) * .3 * (.88 + .12 * Math.sin(2 * Math.PI * i / sr / 4.5));
-      }
-      for (let k = 0; k < 230; k++) { const t = Math.random() * 9.3; tone(d, sr, t, rnd(900, 3200), rnd(.01, .055), rnd(.003, .009), .6); }
-    }),
-    feu: () => loop(11, (d, sr) => {
-      let a = 0, b = 0;
-      for (let i = 0; i < d.length; i++) {
-        a += .012 * (Math.random() * 2 - 1 - a); b += .0006 * (a - b);
-        d[i] = (a - b) * 1.7 * (.8 + .2 * Math.sin(i / sr * 5.1) * Math.sin(i / sr * 1.7));
-      }
-      for (let k = 0; k < 95; k++) {
-        const t = Math.random() * 11.2, burst = Math.random() < .25 ? 5 : 1;
-        for (let j = 0; j < burst; j++) noise(d, sr, t + j * rnd(.01, .05), rnd(.1, .75), rnd(.0012, .005), 700, rnd(2500, 8000));
-      }
-    }),
-    vent: () => loop(12, (d, sr) => {
-      let a = 0, b = 0;
-      for (let i = 0; i < d.length; i++) {
-        const t = i / sr, k = .032 + .016 * Math.sin(2 * Math.PI * t / 6) + .008 * Math.sin(2 * Math.PI * t / 4);
-        a += k * (Math.random() * 2 - 1 - a); b += k * .4 * (a - b);
-        d[i] = (a - b) * .9;
-      }
-    })
-  };
   function setAmbience() {
     if (!ctx) return;
     const want = opt.on ? opt.ambience : 'off';
-    ambGain.gain.setTargetAtTime(opt.ambVolume, ctx.currentTime, .2);
+    ambGain.gain.setTargetAtTime(opt.ambVolume * 2.2, ctx.currentTime, .2);
     if (want === ambKind) return;
     if (ambience) {
-      const old = ambience;
-      old.g.gain.setTargetAtTime(0, ctx.currentTime, .25);
-      old.s.stop(ctx.currentTime + 1.5);
-      ambience = null;
+      const old = ambience; ambience = null;
+      old.g.gain.setTargetAtTime(0, ctx.currentTime, .3);
+      old.s.forEach(s => s.stop(ctx.currentTime + 1.8));
     }
     ambKind = want;
-    if (AMB[want]) {
-      const s = ctx.createBufferSource(), g = ctx.createGain();
-      s.buffer = AMB[want](); s.loop = true;
-      g.gain.value = 0; g.gain.setTargetAtTime(1, ctx.currentTime, .5);
-      s.connect(g); g.connect(ambGain); s.start();
+    if (want === 'off') return;
+    loadAmb(want).then(({ buffer, length }) => {
+      if (ambKind !== want || ambience) return;
+      const g = ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1, ctx.currentTime, .6); g.connect(ambGain);
+      /* Deux lectures décalées, à des vitesses un peu différentes, une par oreille : la boucle ne se devine plus. */
+      const s = [[1, -.55, 0], [.93, .55, .47]].map(([rate, pan, at]) => {
+        const s = ctx.createBufferSource(), v = ctx.createGain();
+        s.buffer = buffer; s.loop = true; s.loopStart = .075; s.loopEnd = .075 + length; s.playbackRate.value = rate; v.gain.value = .8;
+        s.connect(v);
+        if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; v.connect(p); p.connect(g); } else v.connect(g);
+        s.start(0, .075 + at * length); return s;
+      });
       ambience = { s, g };
-    }
+    }).catch(() => { if (ambKind === want) ambKind = 'off'; App.toast && App.toast('Cette ambiance n’a pas pu être chargée.'); });
   }
   function apply() {
     if (!ctx) return;
@@ -193,5 +143,5 @@ App.audio = (() => {
     if (document.hidden) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {});
   });
 
-  return { opt, set, play, unlock, get state() { return ctx ? ctx.state : 'none'; }, _debug: () => ({ ctx, master, buffers, AMB }) };
+  return { opt, set, play, unlock, get state() { return ctx ? ctx.state : 'none'; }, _debug: () => ({ ctx, master, buffers, loadAmb, ambGain }) };
 })();
