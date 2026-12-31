@@ -195,5 +195,5 @@ App.reader = (() => {
     new ResizeObserver(() => { if (open && book) paginate(page / count); }).observe($('#pageBox'));
     document.fonts.ready.then(() => { if (open && book) paginate(page / count); });
   }
-  return { init, enter, leave, key, theme, get open() { return open; }, get state() { return { ch, page, count, title: book && book.title }; } };
+  return { init, addFiles, enter, leave, key, theme, get open() { return open; }, get state() { return { ch, page, count, title: book && book.title }; } };
 })();

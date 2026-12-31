@@ -1,15 +1,31 @@
 {
+  "id": "/",
   "name": "Liseuse Dactylo",
   "short_name": "Dactylo",
-  "description": "Une machine à écrire et une liseuse",
+  "description": "Une machine à écrire et une liseuse, avec de vrais sons, même sans connexion.",
   "lang": "fr",
+  "dir": "ltr",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#161311",
   "theme_color": "#161311",
+  "categories": ["productivity", "books", "lifestyle"],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nouvelle feuille", "url": "./?ouvrir=feuille", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Liseuse", "url": "./?ouvrir=liseuse", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "file_handlers": [
+    { "action": "./?ouvrir=liseuse", "accept": { "application/epub+zip": [".epub"], "text/plain": [".txt"], "text/markdown": [".md"] } }
+  ],
+  "screenshots": [
+    { "src": "icons/ecran-mobile.png", "sizes": "780x1560", "type": "image/png", "form_factor": "narrow", "label": "La machine à écrire sur téléphone" },
+    { "src": "icons/ecran-large.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "La machine à écrire sur ordinateur" }
   ]
 }

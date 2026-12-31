@@ -12,6 +12,10 @@ python3 -m http.server 8000
 
 Pour la mettre en ligne, déposer le dossier tel quel sur n'importe quel hébergement statique en HTTPS (GitHub Pages, Vercel…).
 
+## Installer
+
+Bouton « Installer l'application » dans Réglages, ou menu Partager de Safari puis « Sur l'écran d'accueil » sur iPhone et iPad.
+
 ## La machine
 
 - **Frappe** : clavier dessiné (AZERTY ou QWERTY) ou clavier physique. Sur l'écran, glisser une touche vers le bas donne son petit caractère, rester appuyé ouvre les accents.

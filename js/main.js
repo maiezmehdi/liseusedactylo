@@ -118,6 +118,27 @@
     if (!framed) x.push(btn('Imprimer ou PDF', print));
     group(b, ...x);
   });
+  /* ---------- installation ---------- */
+  let ask = null;
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const canInstall = () => !framed && !installed() && /^https?:$/.test(location.protocol);
+  async function install() {
+    if (ask) { const p = ask; ask = null; dlg.close(); p.prompt(); return; }
+    const steps = ios
+      ? ['Ouvrez cette page dans Safari.', 'Touchez le bouton Partager, le carré avec une flèche vers le haut.', 'Choisissez « Sur l’écran d’accueil », puis « Ajouter ».']
+      : /Android/.test(ua) ? ['Ouvrez le menu du navigateur, les trois points.', 'Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».']
+      : ['Dans Chrome ou Edge, cliquez sur l’icône d’installation à droite de la barre d’adresse.', 'Dans Safari sur Mac, menu Fichier, puis « Ajouter au Dock ».'];
+    panel('Installer l’application', b => {
+      const o = el('<ol class="steps"></ol>'); steps.forEach(t => { const l = document.createElement('li'); l.textContent = t; o.append(l); }); b.append(o);
+      if (ios) b.append(el('<p class="tip">L’application installée a sa propre Boîte, séparée de celle du navigateur. Copiez d’abord les textes que vous voulez y retrouver.</p>'));
+    });
+  }
+  const offer = () => { if (S.offered || !canInstall()) return; S.offered = true; App.store.saveSettings(); App.toast('Installer Dactylo sur cet appareil ?', 12000, 'Installer', install); };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; setTimeout(offer, 4000); });
+  addEventListener('appinstalled', () => { ask = null; App.toast('Application installée'); });
+  if (ios) setTimeout(offer, 6000);
+
   const ribbon = () => panel('Ruban et caractères', b => {
     choice(b, 'Encre', 'ink', [['n', 'Noir', M.INKS.n], ['b', 'Bleu', M.INKS.b], ['r', 'Rouge', M.INKS.r], ['s', 'Sépia', M.INKS.s]]);
     choice(b, 'Caractères', 'font', [['elite', 'Usés'], ['courier', 'Nets'], ['cutive', 'Fins']]);
@@ -130,6 +151,7 @@
     range(b, 'Zoom', 'zoom', .7, 1.8, .05, () => M.measure());
   });
   const prefs = () => panel('Réglages', b => {
+    if (canInstall()) { b.append(el('<h3>Application</h3>')); b.append(el('<p class="tip">Installez-la sur votre écran d’accueil : elle s’ouvre en plein écran et marche sans connexion.</p>')); group(b, btn('Installer l’application', install, 'main')); }
     b.append(el('<h3>Son</h3>'));
     check(b, 'Sons de la machine', 'sound', v => v && A.play('key'));
     range(b, 'Volume', 'volume', 0, 1, .05);
@@ -235,5 +257,13 @@
   if (fine.matches) App.ui.focusInk();
   if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
   else if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const go = new URLSearchParams(location.search).get('ouvrir');            // raccourcis de l'icône
+  if (go) history.replaceState(null, '', location.pathname);
+  if (go === 'liseuse') App.reader.enter(); else if (go === 'feuille' && M.doc.t) newDoc();
+  if (window.launchQueue) launchQueue.setConsumer(async p => {               // livre ouvert depuis l'explorateur de fichiers
+    if (!p.files || !p.files.length) return;
+    const f = await Promise.all(p.files.map(h => h.getFile()));
+    if (!App.reader.open) App.reader.enter(); App.reader.addFiles(f);
+  });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
