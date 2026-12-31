@@ -212,7 +212,7 @@
   addEventListener('keyup', e => {
     if (App.reader.open || dlg.open) return;
     App.keyboard.mirror(e.key, false); App.keyboard.shiftFrom(e);
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) A.play('up', { gain: .5 });
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) A.play('up', { gain: .4 });
   });
   addEventListener('blur', () => document.querySelectorAll('.key.down').forEach(k => k.classList.remove('down')));
   addEventListener('pointerdown', () => A.unlock(), true);

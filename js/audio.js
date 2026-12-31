@@ -1,15 +1,15 @@
-/* Sons de la machine : tout est synthétisé, aucun fichier audio à charger. */
+/* Sons de la machine : vrais enregistrements (js/samples.js), ambiances synthétisées. */
 window.App = window.App || {};
 App.audio = (() => {
-  let ctx, master, dry, wet, ambGain, buffers = null, bufProfile = '', ambience = null, ambKind = 'off';
+  let ctx, master, dry, wet, ambGain, buffers = null, color, ambience = null, ambKind = 'off';
   const opt = { on: true, volume: 0.7, profile: 'bureau', bell: true, ambience: 'off', ambVolume: 0.4 };
 
-  /* Caractère de chaque machine. thunk : corps grave, ring : résonance du métal, click : attaque. */
+  /* Les quatre machines partent des mêmes enregistrements : vitesse, filtre et corps changent. */
   const PROFILES = {
-    bureau:    { thunk: 118, body: .85, ring: .30, click: .80, decay: 1,   partials: [1730, 2610, 3890, 5230] },
-    portative: { thunk: 185, body: .55, ring: .42, click: .95, decay: .75, partials: [2210, 3370, 4720, 6410] },
-    electrique:{ thunk: 150, body: .70, ring: .12, click: 1,   decay: .5,  partials: [1240, 2900, 4100, 5600] },
-    feutree:   { thunk: 96,  body: .70, ring: .05, click: .28, decay: .8,  partials: [900, 1500, 2200, 3000] }
+    bureau:     { rate: 1,    gain: 1,   type: 'lowshelf', f: 220,  db: 3 },
+    portative:  { rate: 1.16, gain: .95, type: 'highpass', f: 260,  db: 0 },
+    electrique: { rate: 1.32, gain: .8,  type: 'peaking',  f: 1900, db: 6 },
+    feutree:    { rate: .9,   gain: 1.1, type: 'lowpass',  f: 1700, db: 0 }
   };
 
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -41,74 +41,29 @@ App.audio = (() => {
     }
   }
 
-  function strike(p) {
-    return make(.3, (d, sr) => {
-      const k = rnd(.94, 1.06), hit = rnd(.007, .012);
-      noise(d, sr, 0, .22 * p.click, .002, 1500, 7000);                 // le doigt sur la touche
-      noise(d, sr, hit, 1.5 * p.click, .0045, 1200, 9000);              // la barre à caractère frappe
-      noise(d, sr, hit, 1.1 * p.body, .016, 140, 1500);                 // le papier contre le cylindre
-      tone(d, sr, hit, p.thunk * k, .62 * p.body, .028 * p.decay, .9);
-      p.partials.forEach((f, i) => tone(d, sr, hit, f * k * rnd(.99, 1.01), .11 * p.ring / (1 + i * .5), .034 * p.decay));
-      noise(d, sr, hit + rnd(.045, .06), .2 * p.click, .004, 1800, 6000); // l'échappement du chariot
+  /* Décodage dès le chargement, pour que la toute première touche sonne déjà. */
+  const lastPick = {};
+  (function decode() {
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OC || !App.samples) return;
+    const oc = new OC(1, 1, 44100); buffers = {};
+    Object.entries(App.samples).forEach(([name, list]) => {
+      buffers[name] = [];
+      list.forEach(b64 => {
+        const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+        oc.decodeAudioData(u.buffer, b => buffers[name].push(b), () => {});
+      });
     });
-  }
+    App.samples = null;
+  })();
   function build() {
+    buffers = buffers || {};
+    buffers.lamp = [make(.12, (d, sr) => { noise(d, sr, 0, .6, .002, 1800, 8000); noise(d, sr, .035, .8, .005, 500, 3500); tone(d, sr, .035, 420, .2, .01); })];
+    color = ctx.createBiquadFilter(); color.connect(dry); tint();
+  }
+  function tint() {
     const p = PROFILES[opt.profile] || PROFILES.bureau;
-    bufProfile = opt.profile;
-    const many = (n, f) => Array.from({ length: n }, f);
-    buffers = {
-      key: many(7, () => strike(p)),
-      up: many(3, () => make(.06, (d, sr) => noise(d, sr, 0, .16 * p.click, .004, 1600, 5200))),
-      space: many(3, () => make(.22, (d, sr) => {
-        noise(d, sr, 0, .75 * p.body, .013, 90, 900);
-        tone(d, sr, 0, p.thunk * .72, .5 * p.body, .035, .5);
-        noise(d, sr, .042, .32 * p.click, .004, 1500, 5500);
-      })),
-      back: many(2, () => make(.2, (d, sr) => {
-        noise(d, sr, 0, .5 * p.click, .004, 900, 4500);
-        noise(d, sr, .03, .7 * p.body, .010, 200, 1800);
-        tone(d, sr, .03, p.thunk * 1.3, .28 * p.body, .02);
-      })),
-      ret: many(2, () => make(.75, (d, sr) => {                           // retour du chariot
-        const ticks = 17;
-        for (let i = 0; i < ticks; i++) {
-          const t = .02 + .36 * Math.pow(i / ticks, .8);
-          noise(d, sr, t, .34 * (.5 + .5 * p.click), .0028, 1700, 6500);
-        }
-        for (let i = 0, lp = 0; i < .4 * sr; i++) {
-          lp += .12 * (Math.random() * 2 - 1 - lp);
-          d[i] += lp * .22 * Math.sin(Math.PI * i / (.4 * sr));
-        }
-        noise(d, sr, .4, 1.3, .012, 120, 2200);
-        tone(d, sr, .4, p.thunk * .8, .6, .05, .4);
-        p.partials.forEach(f => tone(d, sr, .4, f * .8, .05 * p.ring, .06));
-      })),
-      feed: many(2, () => make(.9, (d, sr) => {                           // on glisse une feuille
-        for (let i = 0, lp = 0, hp = 0; i < .85 * sr; i++) {
-          const t = i / sr;
-          lp += .35 * (Math.random() * 2 - 1 - lp); hp += .06 * (lp - hp);
-          d[i] += (lp - hp) * .26 * Math.sin(Math.PI * t / .85) * (.6 + .4 * Math.sin(t * 95));
-        }
-        for (let i = 0; i < 13; i++) noise(d, sr, .06 + i * .055, .26, .003, 1500, 5000);
-        noise(d, sr, .8, .7, .01, 150, 2000);
-      })),
-      roll: many(3, () => make(.08, (d, sr) => { noise(d, sr, 0, .4, .004, 1300, 5200); tone(d, sr, 0, 240, .12, .012); })),
-      bell: [make(2, (d, sr) => {
-        [[2093, .34, .5], [2101, .2, .42], [4390, .16, .26], [5870, .1, .18], [8120, .05, .09], [1046, .05, .3]]
-          .forEach(([f, g, t]) => tone(d, sr, 0, f, g, t));
-        noise(d, sr, 0, .5, .002, 2500, 9000);
-      })],
-      page: many(4, () => make(.5, (d, sr) => {                           // on tourne une page
-        const len = rnd(.32, .44), peak = rnd(.3, .5);
-        for (let i = 0, lp = 0, hp = 0; i < len * sr; i++) {
-          const x = i / (len * sr), env = x < peak ? x / peak : (1 - x) / (1 - peak);
-          lp += (.18 + .5 * x) * (Math.random() * 2 - 1 - lp); hp += .1 * (lp - hp);
-          d[i] += (lp - hp) * .42 * env * env * (.75 + .25 * Math.sin(i * .021));
-        }
-        noise(d, sr, len * .86, .3, .009, 300, 3000);
-      })),
-      lamp: [make(.12, (d, sr) => { noise(d, sr, 0, .6, .002, 1800, 8000); noise(d, sr, .035, .8, .005, 500, 3500); tone(d, sr, .035, 420, .2, .01); })]
-    };
+    color.type = p.type; color.frequency.value = p.f; color.gain.value = p.db; color.Q.value = .7;
   }
 
   function room() {
@@ -138,7 +93,7 @@ App.audio = (() => {
       master.connect(comp); comp.connect(ctx.destination);
       dry = ctx.createGain(); dry.connect(master);
       const conv = ctx.createConvolver(); conv.buffer = room();
-      wet = ctx.createGain(); wet.gain.value = .22;
+      wet = ctx.createGain(); wet.gain.value = .1;
       dry.connect(conv); conv.connect(wet); wet.connect(master);
       ambGain = ctx.createGain(); ambGain.connect(master);
       build(); apply();
@@ -150,14 +105,18 @@ App.audio = (() => {
     if (!opt.on) return;
     unlock();
     if (!ctx) return;
-    if (bufProfile !== opt.profile) build();
-    const set = buffers[name], s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = set[Math.floor(Math.random() * set.length)];
-    s.playbackRate.value = name === 'bell' ? 1 : rnd(.96, 1.04);
-    g.gain.value = gain * rnd(.86, 1);
+    const set = buffers[name]; if (!set || !set.length) return;
+    let i = Math.floor(Math.random() * set.length);
+    if (i === lastPick[name] && set.length > 1) i = (i + 1) % set.length;       // jamais deux fois la même frappe
+    lastPick[name] = i;
+    const mech = !/bell|page|lamp/.test(name), p = PROFILES[opt.profile] || PROFILES.bureau, out = mech ? color : dry;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = set[i];
+    s.playbackRate.value = (mech ? p.rate : 1) * (name === 'bell' ? 1 : rnd(.965, 1.035));
+    g.gain.value = gain * (mech ? p.gain : 1) * rnd(.82, 1);
     s.connect(g);
-    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(dry); }
-    else g.connect(dry);
+    if (ctx.createStereoPanner) { const q = ctx.createStereoPanner(); q.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(q); q.connect(out); }
+    else g.connect(out);
     s.start(ctx.currentTime + delay);
   }
 
@@ -223,6 +182,7 @@ App.audio = (() => {
   }
   function apply() {
     if (!ctx) return;
+    if (color) tint();
     master.gain.setTargetAtTime(opt.on ? opt.volume * 1.25 : 0, ctx.currentTime, .02);
     setAmbience();
   }
@@ -233,5 +193,5 @@ App.audio = (() => {
     if (document.hidden) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {});
   });
 
-  return { opt, set, play, unlock, get state() { return ctx ? ctx.state : 'none'; }, _debug: () => ({ ctx, buffers, AMB }) };
+  return { opt, set, play, unlock, get state() { return ctx ? ctx.state : 'none'; }, _debug: () => ({ ctx, master, buffers, AMB }) };
 })();

@@ -118,7 +118,7 @@ App.keyboard = (() => {
     live.delete(e.pointerId); clearTimeout(p.t);
     p.b.classList.remove('down', 'flick');
     if (p.alts) { if (e.type === 'pointerup') M.swapLast(p.alts[p.sel]); pop.hidden = true; }
-    if (p.b.dataset.c || p.b.dataset.f === 'space') App.audio.play('up', { gain: .5 });
+    if (p.b.dataset.c || p.b.dataset.f === 'space') App.audio.play('up', { gain: .4 });
   }
 
   /* Le clavier dessiné suit le clavier physique. */
