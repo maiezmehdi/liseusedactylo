@@ -63,14 +63,16 @@ h1,h2,h3{font-weight:400;font-family:"Special Elite","Courier New",monospace}
 @media(max-width:380px){#tools{padding:0 2px;gap:0}#tools button{flex-basis:40px}}
 
 /* ---- accueil ---- */
-#home{position:fixed;inset:0;z-index:8;outline:0;overflow-y:auto;display:grid;padding:calc(var(--st) + 20px) calc(var(--sr) + 20px) calc(var(--sb) + 20px) calc(var(--sl) + 20px);background:radial-gradient(90% 60% at 50% 0,#4a3722,#1d1713 65%,#131010)}
-#home .in{margin:auto;width:min(720px,100%);display:grid;grid-template-columns:1fr 1fr;gap:14px}
-#home h2{grid-column:1/-1;margin:0 0 10px;font-size:clamp(30px,6vw,46px);line-height:1.1;text-align:center;color:#f4e3bd}
-.door{border:0;border-radius:4px 4px 14px 14px;padding:26px 20px 22px;min-height:190px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:linear-gradient(#e9cf9d,#f3e6c8);color:#2a221b;box-shadow:0 14px 34px #0008}
-.door svg{width:38px;height:38px;margin-bottom:auto}.door strong{font:400 28px/1.2 "Special Elite",monospace;margin-top:18px}.door span{color:#5d4f3f;overflow-wrap:anywhere}
-#home nav{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
-@media(max-width:480px){#home .in{grid-template-columns:1fr}.door{min-height:140px}}
-@media(max-height:480px){#home h2{font-size:26px;margin:0}.door{min-height:120px;padding:16px 18px}.door strong{margin-top:8px}}
+#home{position:fixed;inset:0;z-index:8;outline:0;overflow-y:auto;display:grid;padding:calc(var(--st) + 16px) calc(var(--sr) + 16px) calc(var(--sb) + 20px) calc(var(--sl) + 16px);background:radial-gradient(80% 55% at 50% 42%,#5a4226,#2a1f16 55%,#131010)}
+#scene{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .6s}#scene.on{opacity:1}
+#home .in{margin:auto;width:min(1120px,100%);display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#home h2{grid-column:1/-1;margin:0;font-size:clamp(28px,5vw,50px);line-height:1.1;text-align:center;color:#f4e3bd}
+.door{border:0;border-radius:24px;padding:0 10px 14px;display:flex;flex-direction:column;align-items:center;text-align:center;background:none;color:#f4e3bd}
+.slot{display:grid;place-items:center;width:100%;height:clamp(190px,50vh,460px)}.slot svg{width:72px;height:72px;stroke-width:1;transition:opacity .4s}#scene.on~.in .slot svg{opacity:0}
+.door strong{font:400 clamp(26px,3.4vw,36px)/1.2 "Special Elite",monospace;position:relative}.door span{color:#d3c1a0;overflow-wrap:anywhere;position:relative}
+#home nav{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;position:relative}#home nav .btn{background:#1b1512b3}
+@media(max-width:600px) and (orientation:portrait){#home .in{grid-template-columns:1fr}.slot{height:clamp(150px,27vh,280px)}.door{padding-bottom:6px}}
+@media(max-height:480px){#home h2{font-size:24px}.slot{height:48vh}.door strong{font-size:22px}}
 .gauge progress{width:100%;height:10px;accent-color:#eccb87}
 
 /* ---- panneaux ---- */

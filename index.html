@@ -118,10 +118,11 @@
 </section>
 
 <section id="home" hidden tabindex="-1" aria-label="Accueil">
+  <canvas id="scene" aria-hidden="true"></canvas>
   <div class="in">
     <h2>Liseuse Dactylo</h2>
-    <button type="button" class="door" id="hWrite"><svg><use href="#i-keys"/></svg><strong>Écrire</strong><span id="hDoc"></span></button>
-    <button type="button" class="door" id="hRead"><svg><use href="#i-book"/></svg><strong>Lire</strong><span id="hBook"></span></button>
+    <button type="button" class="door" id="hWrite"><i class="slot"><svg><use href="#i-keys"/></svg></i><strong>Écrire</strong><span id="hDoc"></span></button>
+    <button type="button" class="door" id="hRead"><i class="slot"><svg><use href="#i-book"/></svg></i><strong>Lire</strong><span id="hBook"></span></button>
     <nav aria-label="Raccourcis"><button type="button" class="btn" id="hNew">Nouvelle feuille</button><button type="button" class="btn" id="hShelf">Étagère</button><button type="button" class="btn" id="hBox">Boîte</button><button type="button" class="btn" id="hPrefs">Réglages</button></nav>
   </div>
 </section>

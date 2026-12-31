@@ -89,9 +89,20 @@
   }
 
   /* ---------- accueil ---------- */
+  let view = null, asked = false;
+  function scene(on) {                                                       // la 3D n'est chargée qu'à la première visite de l'accueil
+    if (view) return on ? view.start() : view.stop();
+    if (!on || asked) return; asked = true;
+    const s = document.createElement('script'); s.src = 'js/scene3d.js';
+    s.onload = () => document.fonts.load('40px "Special Elite"').then(() => document.fonts.load('40px Literata')).catch(() => {}).then(() => {
+      try { view = App.scene3d($('#scene'), home, [...home.querySelectorAll('.slot')]); if (!home.hidden) view.start(); } catch (e) { /* sans WebGL, les icônes restent */ }
+    });
+    s.onerror = () => { asked = false; s.remove(); }; document.head.append(s);
+  }
   App.ui.home = on => {
     if (home.hidden === !on) return;
     home.hidden = !on; document.body.classList.toggle('athome', on);
+    scene(on);
     if (!on) { M.measure(); App.ui.focusInk(); return; }
     A.play('roll', { gain: .4 }); home.focus();
     $('#hDoc').textContent = M.doc.t ? 'Reprendre « ' + App.store.title(M.doc) + ' »' : 'Une feuille blanche vous attend';

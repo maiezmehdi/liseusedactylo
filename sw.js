@@ -1,7 +1,7 @@
 /* Hors ligne. Réseau d'abord pour rester à jour ; si la connexion est absente ou trop lente, on sert la copie gardée. */
-const CACHE = 'dactylo-5', PATIENCE = 3000;
+const CACHE = 'dactylo-6', PATIENCE = 3000;
 const FILES = ['./', 'css/style.css', 'manifest.webmanifest', ...['icon-180', 'icon-192', 'icon-512', 'maskable-512'].map(f => `icons/${f}.png`),
-  ...['samples', 'ambiances', 'audio', 'store', 'machine', 'keyboard', 'fables', 'import', 'voix', 'voix-worker', 'ort/ort.wasm.min', 'reader', 'main'].map(f => `js/${f}.js`),
+  ...['samples', 'ambiances', 'audio', 'store', 'machine', 'keyboard', 'fables', 'import', 'voix', 'voix-worker', 'scene3d', 'ort/ort.wasm.min', 'reader', 'main'].map(f => `js/${f}.js`),
   'js/ort/ort-wasm-simd-threaded.mjs',
   ...['special-elite', 'courier-prime', 'courier-prime-bold', 'cutive-mono', 'literata', 'literata-italic'].map(f => `fonts/${f}.woff2`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
