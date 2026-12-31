@@ -30,6 +30,7 @@
   <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="i-keys" viewBox="0 0 24 24"><path d="M3.500 6.500h17v11h-17z"/><path d="M7 10h.1M10.500 10h.1M14 10h.1M17 10h.1M8 14h8"/></symbol>
   <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 10v4h3.500L12 18V6L7.500 10z"/><path d="M15.500 9.500a4 4 0 010 5M18 7a7.500 7.500 0 010 10"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.500L12 5l8 6.500"/><path d="M6.500 10v9.500h11V10"/><path d="M10.500 19.500V14h3v5.500"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </defs></svg>
 
@@ -40,7 +41,7 @@
     <canvas id="paper" role="img" aria-label="Feuille de papier dans la machine à écrire"></canvas>
     <header id="top">
       <div>
-        <button type="button" id="boxBtn"><svg><use href="#i-box"/></svg>Boîte</button>
+        <div class="pager"><button type="button" id="homeBtn" aria-label="Accueil" title="Accueil"><svg><use href="#i-home"/></svg></button><button type="button" id="boxBtn"><svg><use href="#i-box"/></svg>Boîte</button></div>
         <div class="pager"><button type="button" id="pPrev" aria-label="Page précédente"><svg><use href="#i-prev"/></svg></button><button type="button" id="chip">A4 1/1</button><button type="button" id="pNext" aria-label="Page suivante"><svg class="flip"><use href="#i-prev"/></svg></button></div>
       </div>
       <output id="words" aria-label="Longueur du texte"></output>
@@ -66,7 +67,7 @@
 
 <section id="reader" hidden tabindex="-1" aria-label="Liseuse" data-view="shelf">
   <div id="shelf">
-    <header><h2>Liseuse</h2><button type="button" id="leave">Retour à la machine</button></header>
+    <header><button type="button" class="goHome" aria-label="Accueil" title="Accueil"><svg><use href="#i-home"/></svg></button><h2>Liseuse</h2><button type="button" id="leave">Retour à la machine</button></header>
     <div class="scroll">
       <div class="sect"><h3>Livres</h3><label class="btn main" for="bookFile">Ajouter un livre</label><input type="file" id="bookFile" class="sr" accept=".epub,.txt,.md,application/epub+zip,text/plain,text/markdown" multiple></div>
       <p class="tip">EPUB sans verrou, TXT ou Markdown. Les livres restent sur votre appareil.</p>
@@ -78,6 +79,7 @@
   <div id="book">
     <header>
       <button type="button" id="toShelf" aria-label="Revenir à l’étagère"><svg><use href="#i-prev"/></svg></button>
+      <button type="button" class="goHome" aria-label="Accueil" title="Accueil"><svg><use href="#i-home"/></svg></button>
       <strong id="bookTitle"></strong>
       <button type="button" id="voice" aria-label="Lire à voix haute" title="Lire à voix haute" aria-pressed="false"><svg><use href="#i-voice"/></svg></button>
       <button type="button" id="rtype" aria-label="Affichage du texte" title="Affichage" aria-expanded="false" aria-controls="rset">Aa</button>
@@ -85,7 +87,14 @@
     <div id="rset" hidden>
       <div class="line"><label for="rs">Taille</label><input type="range" id="rs" min="14" max="36" step="1" data-key="rSize"></div>
       <div class="line"><label for="rl">Interligne</label><input type="range" id="rl" min="1.3" max="2.1" step="0.1" data-key="rLine"></div>
+      <div class="line" id="rvl"><label for="rvx">Voix</label><select id="rvx"></select></div>
       <div class="line" id="rv"><label for="rvo">Vitesse de la voix</label><input type="range" id="rvo" min="0.6" max="1.6" step="0.1" data-key="rVoice"></div>
+      <fieldset><legend>Ambiance</legend><div class="opts">
+        <label class="opt"><input type="radio" name="rAmb" value="off" data-key="ambience"><span>Aucune</span></label>
+        <label class="opt"><input type="radio" name="rAmb" value="pluie" data-key="ambience"><span>Pluie</span></label>
+        <label class="opt"><input type="radio" name="rAmb" value="feu" data-key="ambience"><span>Cheminée</span></label>
+        <label class="opt"><input type="radio" name="rAmb" value="vent" data-key="ambience"><span>Vent</span></label></div></fieldset>
+      <div class="line"><label for="rav">Volume de l’ambiance</label><input type="range" id="rav" min="0" max="1" step="0.05" data-key="ambVolume"></div>
       <fieldset><legend>Caractères</legend><div class="opts">
         <label class="opt"><input type="radio" name="rFont" value="literata" data-key="rFont"><span>Livre</span></label>
         <label class="opt"><input type="radio" name="rFont" value="elite" data-key="rFont"><span>Machine</span></label>
@@ -108,6 +117,15 @@
   </div>
 </section>
 
+<section id="home" hidden tabindex="-1" aria-label="Accueil">
+  <div class="in">
+    <h2>Liseuse Dactylo</h2>
+    <button type="button" class="door" id="hWrite"><svg><use href="#i-keys"/></svg><strong>Écrire</strong><span id="hDoc"></span></button>
+    <button type="button" class="door" id="hRead"><svg><use href="#i-book"/></svg><strong>Lire</strong><span id="hBook"></span></button>
+    <nav aria-label="Raccourcis"><button type="button" class="btn" id="hNew">Nouvelle feuille</button><button type="button" class="btn" id="hShelf">Étagère</button><button type="button" class="btn" id="hBox">Boîte</button><button type="button" class="btn" id="hPrefs">Réglages</button></nav>
+  </div>
+</section>
+
 <dialog id="panel" aria-labelledby="panelTitle">
   <div class="card"><header><h2 id="panelTitle"></h2><button type="button" id="panelClose" aria-label="Fermer"><svg><use href="#i-x"/></svg></button></header><div id="panelBody"></div></div>
 </dialog>
@@ -121,6 +139,7 @@
 <script src="js/keyboard.js"></script>
 <script src="js/fables.js"></script>
 <script src="js/import.js"></script>
+<script src="js/voix.js"></script>
 <script src="js/reader.js"></script>
 <script src="js/main.js"></script>
 </body>

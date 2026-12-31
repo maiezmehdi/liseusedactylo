@@ -61,7 +61,8 @@ App.reader = (() => {
   /* ---------- lecture ---------- */
   function show(b) {
     book = b; root.dataset.view = 'book'; root.classList.remove('bare');
-    $('#bookTitle').textContent = b.title;
+    if (S.lastBook !== b.id) { S.lastBook = b.id; App.store.saveSettings(); }
+    fillVoices(); $('#bookTitle').textContent = b.title;
     const toc = $('#toc'); toc.innerHTML = '';
     b.chapters.forEach((c, i) => { const o = document.createElement('option'); o.value = i; o.textContent = c.title; toc.append(o); });
     toc.parentElement.hidden = b.chapters.length < 2;
@@ -108,36 +109,68 @@ App.reader = (() => {
     App.audio.play('page', { pan: d * .3 });
     root.classList.remove('turnL', 'turnR'); void root.offsetWidth; root.classList.add(d > 0 ? 'turnR' : 'turnL');
     if (n < 0) chapter(ch - 1, 1); else if (n >= count) chapter(ch + 1, 0); else go(n);
-    if (!bySpeech && speaking) { stopVoice(); voice(); }
+    if (!bySpeech && speaking) { stopVoice(); clearTimeout(again); again = setTimeout(() => { if (open && book && !speaking) voice(); }, 350); }
   }
 
   /* ---------- voix ---------- */
-  const synth = window.speechSynthesis;
+  const synth = window.speechSynthesis, V = App.voix;
+  const cutLong = s => {                                  // une très longue phrase est coupée à une virgule
+    const out = []; while (s.length > 125) { let k = -1; for (const m of s.slice(40, 120).matchAll(/[,;:]\s/g)) k = m.index + 42; if (k < 0) k = s.lastIndexOf(' ', 120) + 1; if (k < 40) break; out.push(s.slice(0, k)); s = s.slice(k); }
+    return [...out, s];
+  };
   function sentences() {                                  // chaque phrase devient un repère à surligner
     if (flow.querySelector('.ph')) return [...flow.querySelectorAll('.ph')];
     [...flow.children].forEach(e => {
-      const t = e.textContent; e.textContent = '';
-      (t.match(/[^.!?…]+[.!?…»"\s]*|[.!?…]+\s*/g) || [t]).forEach(s => { const n = document.createElement('span'); n.className = 'ph'; n.textContent = s; e.append(n); });
+      const t = e.textContent, list = []; e.textContent = '';
+      (t.match(/[^.!?…]+[.!?…»"\s]*|[.!?…]+\s*/g) || [t]).forEach(s => {
+        const p = list[list.length - 1];
+        if (p && (/(^|[\s'’(«])(M|MM|Mme|Mlle|Dr|St|Ste|p|n°|[A-Z])\.\s*$/.test(p) || /\d[.]$/.test(p) || !/[\p{L}\p{N}]/u.test(s))) list[list.length - 1] += s; else list.push(s);
+      });
+      list.flatMap(cutLong).forEach(s => { const n = document.createElement('span'); n.className = 'ph'; n.textContent = s; e.append(n); });
     });
     return [...flow.querySelectorAll('.ph')];
   }
   const pageOf = e => { const a = e.getClientRects()[0], b = flow.getBoundingClientRect(); return a ? Math.floor((a.left - b.left + 4) / step) : page; };
-  function voice() {
-    if (!synth || !book) return;
-    const list = sentences(); let i = list.findIndex(e => pageOf(e) >= page); if (i < 0) i = 0;
-    const tok = speaking = {}; $('#voice').setAttribute('aria-pressed', 'true');
-    const lang = (book.lang || 'fr').toLowerCase(), v = synth.getVoices().find(v => v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2)));
-    let heard = false;
+  const natural = () => !/^s:/.test(S.rVoix) && V.available(book.lang);
+  const busy = on => $('#voice').classList.toggle('busy', on);
+  async function voice(at) {
+    if (!book) return;
+    V.unlock();
+    const tok = speaking = { at: at ?? -1 }, b = book; $('#voice').setAttribute('aria-pressed', 'true'); busy(true);
+    if (natural() && !V.ready) {
+      const kept = await V.saved(); if (speaking !== tok) return;
+      if (!kept) { stopVoice(); return App.ui.voiceSetup(() => { if (open && book === b && !speaking) voice(at); }); }
+      try { await V.load(); } catch (e) { if (speaking === tok) { S.rVoix = 's:'; App.toast('La voix naturelle ne démarre pas sur cet appareil. Je prends la voix du système.', 6000); fillVoices(); } }
+      if (speaking !== tok) return;
+    }
+    if (natural()) readNatural(tok); else readSystem(tok);
+  }
+  function begin(tok, list, i) {                          // surligne la phrase et tourne la page s'il le faut
+    flow.querySelectorAll('.ph.on').forEach(e => e.classList.remove('on'));
+    tok.at = i; const e = list[i], p = pageOf(e); if (p !== page) { App.audio.play('page', { gain: .7 }); go(p); }
+    e.classList.add('on');
+  }
+  const firstOf = (tok, list) => { let i = tok.at; if (i < 0) i = list.findIndex(e => pageOf(e) >= page); return Math.max(0, Math.min(i, list.length - 1)); };
+  function finished() { if (ch < book.chapters.length - 1) { chapter(ch + 1); App.audio.play('page'); voice(0); } else stopVoice(); }
+  function readNatural(tok) {
+    const list = sentences();
+    tok.stop = V.read(list.map(e => ({ text: e.textContent, gap: e.nextSibling ? .12 : e.parentNode.tagName === 'P' ? .45 : .8 })), firstOf(tok, list), {
+      lang: book.lang || 'fr', voice: +(S.rVoix || 'n:0').slice(2) || 0, rate: S.rVoice,
+      onstart: i => begin(tok, list, i), onbusy: busy, onend: () => { if (speaking === tok) finished(); },
+      onerror: () => { if (speaking !== tok) return; stopVoice(); App.toast('La voix s’est arrêtée. Touchez le haut-parleur pour reprendre.', 5000); }
+    });
+  }
+  function readSystem(tok) {
+    if (!synth) { stopVoice(); return App.toast('La lecture à voix haute n’est pas disponible sur cet appareil.', 5000); }
+    const list = sentences(); let i = firstOf(tok, list), heard = false;
+    const lang = (book.lang || 'fr').toLowerCase(), all = V.system(lang), v = all.find(x => 's:' + x.voiceURI === S.rVoix) || all[0];
     const next = () => {
       if (speaking !== tok) return;
-      flow.querySelectorAll('.ph.on').forEach(e => e.classList.remove('on'));
-      const e = list[i++];
-      if (!e) { const c = ch; if (c < book.chapters.length - 1) { chapter(c + 1); App.audio.play('page'); voice(); } else stopVoice(); return; }
-      if (!e.textContent.trim()) return next();
-      const p = pageOf(e); if (p !== page) { App.audio.play('page', { gain: .7 }); go(p); }
-      e.classList.add('on');
+      const e = list[i]; if (!e) return finished();
+      if (!/[\p{L}\p{N}]/u.test(e.textContent)) { i++; return next(); }
+      begin(tok, list, i++);
       const u = tok.u = new SpeechSynthesisUtterance(e.textContent); u.lang = v ? v.lang : lang.length > 2 ? lang : 'fr-FR'; if (v) u.voice = v; u.rate = S.rVoice;
-      u.onstart = () => heard = true; u.onend = next;
+      u.onstart = () => { heard = true; busy(false); }; u.onend = next;
       u.onerror = x => { if (speaking !== tok || x.error === 'interrupted' || x.error === 'canceled') return; stopVoice(); App.toast('La lecture à voix haute n’est pas disponible sur cet appareil.', 5000); };
       synth.speak(u);
     };
@@ -146,9 +179,20 @@ App.reader = (() => {
   }
   function stopVoice() {
     if (!speaking) return;
-    speaking = null; synth.cancel(); $('#voice').setAttribute('aria-pressed', 'false');
+    const t = speaking; speaking = null; if (t.stop) t.stop(); if (synth) synth.cancel(); busy(false); $('#voice').setAttribute('aria-pressed', 'false');
     flow.querySelectorAll('.ph.on').forEach(e => e.classList.remove('on'));
   }
+  function fillVoices() {
+    const s = $('#rvx'), lang = (book && book.lang) || 'fr'; s.innerHTML = '';
+    const grp = (label, items) => { if (!items.length) return; const g = document.createElement('optgroup'); g.label = label; items.forEach(([v, t]) => g.append(new Option(t, v))); s.append(g); };
+    if (V.available(lang)) { const n = V.NAMES.map((t, i) => ['n:' + i, t]); grp('Naturelles, femmes', n.slice(0, 5)); grp('Naturelles, hommes', n.slice(5)); }
+    const all = V.system(lang), ok = all.filter(v => !V.novelty(v)); grp('De l’appareil', (ok.length ? ok : all).map(v => ['s:' + v.voiceURI, v.name.replace(/^(Microsoft|com\.apple\S*)\s/, '')]));
+    s.value = S.rVoix || 'n:0'; if (s.selectedIndex < 0) s.selectedIndex = natural0(lang) ? 0 : Math.max(0, [...s.options].findIndex(o => o.value[0] === 's'));
+    $('#rv').hidden = $('#rvl').hidden = !s.options.length;
+  }
+  const natural0 = lang => !/^s:/.test(S.rVoix) && V.available(lang);
+  let again = 0;
+  function voiceChanged() { if (!speaking) return; const i = speaking.at; stopVoice(); clearTimeout(again); again = setTimeout(() => { if (open && book && !speaking) voice(i); }, 250); }
 
   function theme() { root.dataset.theme = S.rTheme; paginate(page / count); }
   function enter(doc) {
@@ -157,9 +201,9 @@ App.reader = (() => {
     if (doc) show(fromDoc(doc)); else shelf();
     root.focus();
   }
-  function leave() {
+  function leave(quiet) {
     stopVoice(); open = false; root.hidden = true; document.body.classList.remove('reading'); $('#rset').hidden = true;
-    App.audio.play('feed', { gain: .5 }); App.machine.measure(); App.ui.focusInk();
+    App.machine.measure(); if (quiet !== true) { App.audio.play('feed', { gain: .5 }); App.ui.focusInk(); }
   }
   function key(e) {
     if (e.key !== 'Escape' && e.target.matches('input,select')) return;
@@ -172,11 +216,14 @@ App.reader = (() => {
 
   function init(node) {
     root = node; flow = $('#flow');
-    $('#leave').onclick = leave; $('#toShelf').onclick = shelf;
+    $('#leave').onclick = leave; root.querySelectorAll('.goHome').forEach(b => { b.onclick = () => { leave(true); App.ui.home(true); }; }); $('#toShelf').onclick = shelf;
     $('#toc').onchange = e => { stopVoice(); chapter(+e.target.value); App.audio.play('page'); };
     $('#rprev').onclick = () => turn(-1); $('#rnext').onclick = () => turn(1);
-    const v = $('#voice'); if (!synth) v.hidden = true; v.onclick = () => speaking ? stopVoice() : voice();
-    $('#rtype').onclick = () => { const p = $('#rset'); p.hidden = !p.hidden; $('#rtype').setAttribute('aria-expanded', String(!p.hidden)); };
+    const v = $('#voice'); if (!synth && !V.available('fr')) v.hidden = true; v.onclick = () => { clearTimeout(again); speaking ? stopVoice() : voice(); };
+    $('#rvx').onchange = e => { S.rVoix = e.target.value; App.store.saveSettings(); V.unlock(); if (speaking) voiceChanged(); else voice(); };
+    $('#rvo').addEventListener('change', voiceChanged);
+    if (synth && synth.addEventListener) synth.addEventListener('voiceschanged', () => { if (book) fillVoices(); });
+    $('#rtype').onclick = () => { const p = $('#rset'); p.hidden = !p.hidden; if (!p.hidden) App.ui.syncReader(); $('#rtype').setAttribute('aria-expanded', String(!p.hidden)); };
     $('#bookFile').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
     root.addEventListener('dragover', e => e.preventDefault());
     root.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
@@ -195,5 +242,11 @@ App.reader = (() => {
     new ResizeObserver(() => { if (open && book) paginate(page / count); }).observe($('#pageBox'));
     document.fonts.ready.then(() => { if (open && book) paginate(page / count); });
   }
-  return { init, addFiles, enter, leave, key, theme, get open() { return open; }, get state() { return { ch, page, count, title: book && book.title }; } };
+  /* Reprend le dernier livre lu, s'il existe encore. */
+  async function last() {
+    const id = S.lastBook; if (!id) return null;
+    const d = App.store.docs.find(d => 'doc-' + d.id === id), b = d ? fromDoc(d) : id === App.fables.id ? App.fables : (await App.store.books.all()).find(b => b.id === id);
+    return b ? { title: b.title, pc: progress(b.id, b.chapters), open() { enter(); show(b); } } : null;
+  }
+  return { init, addFiles, last, fillVoices, enter, leave, key, theme, get open() { return open; }, get state() { return { ch, page, count, title: book && book.title }; } };
 })();

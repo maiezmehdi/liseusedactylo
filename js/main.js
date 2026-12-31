@@ -3,7 +3,7 @@
   const $ = s => document.querySelector(s), S = App.store.settings, M = App.machine, A = App.audio, ink = $('#ink'), dlg = $('#panel');
   const fine = matchMedia('(hover:hover) and (pointer:fine)');
   let downloads = null;
-  const framed = window.top !== window;
+  const framed = window.top !== window, home = $('#home');
 
   /* ---------- messages ---------- */
   let tt = 0;
@@ -16,7 +16,7 @@
 
   /* ---------- interface ---------- */
   App.ui = {
-    focusInk() { if (!dlg.open && !App.reader.open && document.activeElement !== ink) ink.focus({ preventScroll: true }); },
+    focusInk() { if (!dlg.open && !App.reader.open && home.hidden && document.activeElement !== ink) ink.focus({ preventScroll: true }); },
     keyboard(on) {
       S.keyboard = on; if (on) S.native = false;
       App.store.saveSettings(); paint(); App.audio.play('roll', { gain: .4 });
@@ -88,20 +88,46 @@
     dlg.close(); window.print();
   }
 
-  function newDoc() { App.store.saveNow(); const d = App.store.newDoc(); App.store.save(); M.load(d); dlg.close(); A.play('feed'); }
+  /* ---------- accueil ---------- */
+  App.ui.home = on => {
+    if (home.hidden === !on) return;
+    home.hidden = !on; document.body.classList.toggle('athome', on);
+    if (!on) { M.measure(); App.ui.focusInk(); return; }
+    A.play('roll', { gain: .4 }); home.focus();
+    $('#hDoc').textContent = M.doc.t ? 'Reprendre « ' + App.store.title(M.doc) + ' »' : 'Une feuille blanche vous attend';
+    $('#hBook').textContent = 'Choisir un livre'; $('#hRead').onclick = () => { App.ui.home(false); App.reader.enter(); };
+    App.reader.last().then(b => { if (!b || home.hidden) return; $('#hBook').textContent = `Reprendre « ${b.title} »${b.pc ? ', ' + b.pc + ' %' : ''}`; $('#hRead').onclick = () => { App.ui.home(false); b.open(); }; }).catch(() => {});
+  };
+
+  /* ---------- voix naturelle : installation ---------- */
+  App.ui.voiceSetup = then => panel('Une voix plus naturelle', b => {
+    b.append(el('<p>Cette voix est calculée sur votre appareil, sans rien envoyer sur internet. Il faut la télécharger une seule fois, environ 150 Mo : le Wi-Fi est conseillé. Ensuite, elle marche sans connexion.</p>'));
+    const bar = el('<div class="gauge" hidden><progress max="1" value="0" aria-label="Téléchargement de la voix"></progress><p class="tip"></p></div>'), note = bar.lastChild;
+    const yes = btn('Télécharger la voix', () => {
+      App.voix.unlock(); yes.disabled = true; bar.hidden = false; note.textContent = 'Connexion…';
+      App.voix.load(p => { bar.firstChild.value = p; note.textContent = p < 1 ? `Téléchargement, ${Math.floor(p * 100)} %. Vous pouvez fermer cette fenêtre, il continue.` : 'Préparation de la voix…'; })
+        .then(() => { if (dlg.open && bar.isConnected) { dlg.close(); then(); } else App.toast('La voix naturelle est prête : touchez le haut-parleur.', 5000); })
+        .catch(() => { yes.disabled = false; bar.hidden = true; App.toast('Le téléchargement de la voix a échoué. Vérifiez la connexion et réessayez : il reprendra là où il en était.', 7000); });
+    }, 'main');
+    const no = btn('Voix de l’appareil', () => { S.rVoix = 's:'; App.store.saveSettings(); App.reader.fillVoices(); dlg.close(); then(); });
+    b.append(bar); group(b, ...(window.speechSynthesis ? [yes, no] : [yes]));
+    b.append(el('<p class="tip">Dix voix au choix, cinq de femme et cinq d’homme, dans le menu « Aa » de la liseuse.</p>'));
+  });
+
+  function newDoc() { App.ui.home(false); App.store.saveNow(); const d = App.store.newDoc(); App.store.save(); M.load(d); dlg.close(); A.play('feed'); }
   const box = () => panel('Boîte', b => {
     const cur = M.doc, S0 = App.store;
     b.append(el('<label class="field"><span>Titre de la feuille</span><input type="text" id="docTitle" maxlength="80" autocomplete="off"></label>'));
     const ti = b.querySelector('#docTitle'); ti.value = cur.title; ti.placeholder = S0.title(cur);
     ti.oninput = () => { cur.title = ti.value.trim(); S0.save(); const n = b.querySelector('[aria-current] strong'); if (n) n.textContent = S0.title(cur); };
-    group(b, btn('Nouvelle feuille', newDoc, 'main'), btn('Lire dans la liseuse', () => { dlg.close(); App.reader.enter(M.doc); }));
+    group(b, btn('Nouvelle feuille', newDoc, 'main'), btn('Lire dans la liseuse', () => { dlg.close(); App.ui.home(false); App.reader.enter(M.doc); }));
     const ul = el('<ul class="docs"></ul>');
     S0.docs.forEach((d, i) => {
       const li = el('<li><button type="button" class="doc"><strong></strong><span></span></button><button type="button" class="mini">Supprimer</button></li>');
       li.querySelector('strong').textContent = S0.title(d);
       li.querySelector('span').textContent = new Date(d.ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + (App.FORMATS[d.format] || App.FORMATS.a4).name;
       if (d === cur) li.firstChild.setAttribute('aria-current', 'true');
-      li.firstChild.onclick = () => { M.load(d); dlg.close(); A.play('feed'); };
+      li.firstChild.onclick = () => { M.load(d); dlg.close(); App.ui.home(false); A.play('feed'); };
       li.lastChild.setAttribute('aria-label', 'Supprimer ' + S0.title(d));
       li.lastChild.onclick = () => {
         S0.remove(d.id); if (d === cur) M.load(S0.docs[0] || S0.newDoc()); box();
@@ -158,6 +184,8 @@
     choice(b, 'Machine', 'profile', [['bureau', 'De bureau'], ['portative', 'Portative'], ['electrique', 'Électrique'], ['feutree', 'Feutrée']], () => { [0, .13, .24, .4].forEach(d => A.play('key', { delay: d })); });
     choice(b, 'Ambiance', 'ambience', [['off', 'Aucune'], ['pluie', 'Pluie'], ['feu', 'Cheminée'], ['vent', 'Vent']]);
     range(b, 'Volume de l’ambiance', 'ambVolume', 0, 1, .05);
+    const vx = el('<div></div>'); b.append(vx);
+    App.voix.saved().then(ok => { if (!ok) return; vx.append(el('<h3>Voix de lecture</h3>'), el('<p class="tip">La voix naturelle est installée et occupe environ 160 Mo.</p>')); group(vx, btn('Supprimer la voix', async () => { await App.voix.remove(); vx.innerHTML = ''; App.toast('Voix supprimée. Elle pourra être téléchargée à nouveau.'); })); });
     b.append(el('<h3>Clavier</h3>'));
     choice(b, 'Disposition', 'layout', [['azerty', 'AZERTY'], ['qwerty', 'QWERTY']], () => App.keyboard.render());
     check(b, 'Clavier de la machine à l’écran', 'keyboard', v => { if (v) S.native = false; paint(); });
@@ -173,6 +201,8 @@
 
   /* ---------- barre ---------- */
   $('#tBox').onclick = $('#boxBtn').onclick = box; $('#tRibbon').onclick = ribbon; $('#tSheet').onclick = $('#chip').onclick = sheet; $('#tPrefs').onclick = prefs;
+  $('#homeBtn').onclick = () => App.ui.home(true); $('#hWrite').onclick = () => { App.ui.home(false); A.play('feed', { gain: .5 }); }; $('#hNew').onclick = newDoc;
+  $('#hShelf').onclick = () => { App.ui.home(false); App.reader.enter(); }; $('#hBox').onclick = box; $('#hPrefs').onclick = prefs;
   $('#tRead').onclick = () => { A.play('page'); App.reader.enter(); };
   $('#tLamp').onclick = () => { S.lamp = !S.lamp; A.play('lamp'); App.store.saveSettings(); paint(); M.wake(); App.ui.focusInk(); };
   $('#tBell').onclick = () => { S.bell = !S.bell; App.store.saveSettings(); paint(); if (S.bell) A.play('bell', { gain: .5 }); App.toast(S.bell ? 'Sonnette de marge activée' : 'Sonnette de marge coupée'); App.ui.focusInk(); };
@@ -185,9 +215,10 @@
   /* ---------- réglages de la liseuse ---------- */
   document.querySelectorAll('#rset [data-key]').forEach(i => {
     const k = i.dataset.key, num = i.type === 'range';
-    if (num) i.value = S[k]; else i.checked = S[k] === i.value;
-    i.addEventListener(num ? 'input' : 'change', () => { S[k] = num ? +i.value : i.value; App.store.saveSettings(); App.reader.theme(); });
+    i.addEventListener(num ? 'input' : 'change', () => { S[k] = num ? +i.value : i.value; App.store.saveSettings(); if (k.startsWith('amb')) paint(); else if (k !== 'rVoice') App.reader.theme(); });
   });
+  App.ui.syncReader = () => document.querySelectorAll('#rset [data-key]').forEach(i => { const v = S[i.dataset.key]; if (i.type === 'range') i.value = v; else i.checked = v === i.value; });
+  App.ui.syncReader();
 
   /* ---------- clavier physique et clavier du système ---------- */
   const SEED = ' '.repeat(40); let prev = SEED, composing = false;
@@ -207,6 +238,7 @@
   const NAV = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdn' };
   addEventListener('keydown', e => {
     if (App.reader.open) return App.reader.key(e);
+    if (!home.hidden) { if (!dlg.open && e.key === 'Escape') App.ui.home(false); return; }
     if (dlg.open || e.isComposing || e.keyCode === 229) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key, alt = e.getModifierState && e.getModifierState('AltGraph');
     if (e.target !== ink && e.target.closest && e.target.closest('button') && (k === 'Tab' || k === 'Enter' || k === ' ')) return;
@@ -232,7 +264,7 @@
     else if (k === 'Tab') { e.preventDefault(); M.type('    '); }
   });
   addEventListener('keyup', e => {
-    if (App.reader.open || dlg.open) return;
+    if (App.reader.open || dlg.open || !home.hidden) return;
     App.keyboard.mirror(e.key, false); App.keyboard.shiftFrom(e);
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) A.play('up', { gain: .4 });
   });
@@ -263,7 +295,7 @@
   if (window.launchQueue) launchQueue.setConsumer(async p => {               // livre ouvert depuis l'explorateur de fichiers
     if (!p.files || !p.files.length) return;
     const f = await Promise.all(p.files.map(h => h.getFile()));
-    if (!App.reader.open) App.reader.enter(); App.reader.addFiles(f);
+    App.ui.home(false); if (!App.reader.open) App.reader.enter(); App.reader.addFiles(f);
   });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }

@@ -26,7 +26,13 @@ Bouton « Installer l'application » dans Réglages, ou menu Partager de Safari 
 
 ## La liseuse
 
-Livres EPUB (sans DRM), TXT et Markdown, et les feuilles tapées. Taille, interligne, quatre papiers, chapitres, reprise à la dernière page, lecture à voix haute. Les images des EPUB et les PDF ne sont pas pris en charge.
+Livres EPUB (sans DRM), TXT et Markdown, et les feuilles tapées. Taille, interligne, quatre papiers, chapitres, reprise à la dernière page, lecture à voix haute par une voix naturelle (dix timbres). Les images des EPUB et les PDF ne sont pas pris en charge.
+
+## La voix
+
+La voix naturelle est [Supertonic 3](https://github.com/supertone-inc/supertonic), calculée dans le navigateur. Au premier usage, `js/voix-worker.js` télécharge environ 150 Mo depuis jsDelivr (ou unpkg), vérifie leur empreinte et les garde sur l'appareil. Aucun texte n'est envoyé. Les en-têtes de `vercel.json` permettent d'utiliser plusieurs cœurs ; sans eux, la voix marche aussi, plus lentement. Ouverte sans serveur ou dans une autre langue que celles du modèle, la liseuse utilise la voix de l'appareil.
+
+Licences : code Supertonic en MIT, modèle en OpenRAIL-M (usages nuisibles interdits), ONNX Runtime (`js/ort/`) en MIT, © Microsoft Corporation.
 
 ## Fichiers
 
@@ -36,6 +42,7 @@ Livres EPUB (sans DRM), TXT et Markdown, et les feuilles tapées. Taille, interl
 | `js/keyboard.js` | clavier à l'écran |
 | `js/audio.js`, `js/samples.js`, `js/ambiances.js` | sons, enregistrements |
 | `js/reader.js`, `js/import.js` | liseuse et ouverture des livres |
+| `js/voix.js`, `js/voix-worker.js` | voix de lecture |
 | `js/store.js` | sauvegarde locale |
 | `js/main.js` | barre d'outils, panneaux, clavier physique |
 | `sw.js` | hors ligne (changer `CACHE` quand un fichier est ajouté) |

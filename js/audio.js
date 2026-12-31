@@ -67,7 +67,7 @@ App.audio = (() => {
       const conv = ctx.createConvolver(); conv.buffer = room();
       wet = ctx.createGain(); wet.gain.value = .1;
       dry.connect(conv); conv.connect(wet); wet.connect(master);
-      ambGain = ctx.createGain(); ambGain.connect(master);
+      ambGain = ctx.createGain(); ambGain.connect(comp);
       build(); apply();
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -106,8 +106,8 @@ App.audio = (() => {
   }
   function setAmbience() {
     if (!ctx) return;
-    const want = opt.on ? opt.ambience : 'off';
-    ambGain.gain.setTargetAtTime(opt.ambVolume * 2.2, ctx.currentTime, .2);
+    const want = opt.ambience;
+    ambGain.gain.setTargetAtTime(opt.ambVolume * 1.9, ctx.currentTime, .2);
     if (want === ambKind) return;
     if (ambience) {
       const old = ambience; ambience = null;

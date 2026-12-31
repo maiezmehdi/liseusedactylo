@@ -16,7 +16,7 @@ App.store = (() => {
     font: 'elite', zoom: 1, correction: 'efface', lamp: true, glow: 1, paper: 'ivoire', ink: 'n',
     keyboard: true, native: false, haptic: true, current: null, defFormat: 'a4', autoTurn: true,
     sound: true, volume: .7, profile: 'bureau', bell: true, ambience: 'off', ambVolume: .4,
-    rSize: 20, rFont: 'literata', rTheme: 'papier', rLine: 1.6, rVoice: 1
+    rSize: 20, rFont: 'literata', rTheme: 'papier', rLine: 1.6, rVoice: 1, rVoix: 'n:0', lastBook: null
   }, read(K_SET, {}));
   let docs = read(K_DOCS, null);
   const positions = read(K_POS, {});
