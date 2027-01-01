@@ -43,7 +43,7 @@ Licences : code Supertonic en MIT, modèle en OpenRAIL-M (usages nuisibles inter
 | `js/audio.js`, `js/samples.js`, `js/ambiances.js` | sons, enregistrements |
 | `js/reader.js`, `js/import.js` | liseuse et ouverture des livres |
 | `js/voix.js`, `js/voix-worker.js` | voix de lecture |
-| `js/scene3d.js` | 3D de l'accueil, compilée depuis `outils/scene3d.mjs` ([three.js](https://threejs.org), MIT) avec `npx esbuild outils/scene3d.mjs --bundle --minify --format=iife --outfile=js/scene3d.js` |
+| `js/scene3d.js` | 3D de l'accueil et de l'étagère, compilée depuis `outils/scene3d.mjs`, `etagere.mjs`, `machine.mjs` et `base.mjs` ([three.js](https://threejs.org), MIT) avec `npx esbuild outils/scene3d.mjs --bundle --minify --format=iife --outfile=js/scene3d.js` |
 | `js/store.js` | sauvegarde locale |
 | `js/main.js` | barre d'outils, panneaux, clavier physique |
 | `sw.js` | hors ligne (changer `CACHE` quand un fichier est ajouté) |

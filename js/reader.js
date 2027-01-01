@@ -28,23 +28,32 @@ App.reader = (() => {
     if (!o.typed) bt.style.setProperty('--c', ['#7a2e2a', '#2c4a5e', '#3f4f37', '#6b4a2b', '#4b3a5c', '#24504c'][n % 6]);
     const t = document.createElement('strong'), a = document.createElement('span'), p = document.createElement('em');
     t.textContent = b.title; a.textContent = b.author || ''; const pc = o.pc; p.textContent = pc ? (pc >= 100 ? 'Terminé' : pc + ' %') : 'Nouveau';
-    bt.append(t, a); bt.onclick = o.open; li.append(bt, p);
+    bt.append(t, a); bt.onclick = () => take(b.id, o.open); li.append(bt, p);
     if (o.del) {
-      const x = document.createElement('button'); x.type = 'button'; x.className = 'mini'; x.textContent = 'Retirer';
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'mini'; x.innerHTML = '<svg><use href="#i-x"/></svg>'; x.title = 'Retirer de l’étagère';
       x.setAttribute('aria-label', 'Retirer ' + b.title); x.onclick = o.del; li.append(x);
     }
+    items.push({ el: bt, id: b.id, title: b.title, author: b.author || '', color: bt.style.getPropertyValue('--c'), typed: !!o.typed, pc, size: b.chapters.reduce((n, c) => n + c.blocks.reduce((a, x) => a + x[1].length, 0), 0), text: o.text });
     return li;
+  }
+  /* La 3D habille l'étagère dès qu'elle est prête ; sans elle, les couvertures dessinées en CSS restent. */
+  let items = [], deco = null, failed = false;
+  const take = (id, go) => deco ? deco.open(id, () => { if (open && !book) go(); }) : go();
+  async function dress() {
+    if (!deco && !failed) { try { await App.ui.load3d(); if (!deco) deco = App.shelf3d($('#shelf3d'), $('#shelf .scroll'), [$('#shelfBooks'), $('#shelfDocs')]); } catch (e) { failed = navigator.onLine; } }
+    if (deco && open && !book) deco.set(items);
   }
   async function shelf() {
     stopVoice(); book = null; root.dataset.view = 'shelf';
     shelfBooks = await App.store.books.all();
     if (book) return;
-    const L = $('#shelfBooks'), D = $('#shelfDocs'); L.innerHTML = D.innerHTML = '';
+    const L = $('#shelfBooks'), D = $('#shelfDocs'); L.innerHTML = D.innerHTML = ''; items = [];
     for (const b of [...shelfBooks, App.fables]) L.append(cover(b, {
       pc: progress(b.id, b.chapters), open: () => show(b),
       del: b.builtin ? null : async () => { await App.store.books.del(b.id); await shelf(); App.toast('« ' + b.title + ' » retiré de l’étagère', 5000, 'Annuler', async () => { await App.store.books.put(b); if (open && !book) shelf(); }); }
     }));
-    App.store.docs.forEach(d => { const b = fromDoc(d); D.append(cover(b, { typed: true, pc: progress(b.id, b.chapters), open: () => show(b) })); });
+    App.store.docs.forEach(d => { const b = fromDoc(d); D.append(cover(b, { typed: true, text: App.store.clean(d).trim(), pc: progress(b.id, b.chapters), open: () => show(b) })); });
+    dress();
   }
   async function addFiles(files) {
     for (const f of files) {
@@ -60,6 +69,7 @@ App.reader = (() => {
 
   /* ---------- lecture ---------- */
   function show(b) {
+    if (deco) deco.stop();
     book = b; root.dataset.view = 'book'; root.classList.remove('bare');
     if (S.lastBook !== b.id) { S.lastBook = b.id; App.store.saveSettings(); }
     fillVoices(); $('#bookTitle').textContent = b.title;
@@ -202,7 +212,7 @@ App.reader = (() => {
     root.focus();
   }
   function leave(quiet) {
-    stopVoice(); open = false; root.hidden = true; document.body.classList.remove('reading'); $('#rset').hidden = true;
+    stopVoice(); open = false; if (deco) deco.stop(); root.hidden = true; document.body.classList.remove('reading'); $('#rset').hidden = true;
     App.machine.measure(); if (quiet !== true) { App.audio.play('feed', { gain: .5 }); App.ui.focusInk(); }
   }
   function key(e) {

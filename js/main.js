@@ -93,12 +93,11 @@
   function scene(on) {                                                       // la 3D n'est chargée qu'à la première visite de l'accueil
     if (view) return on ? view.start() : view.stop();
     if (!on || asked) return; asked = true;
-    const s = document.createElement('script'); s.src = 'js/scene3d.js';
-    s.onload = () => document.fonts.load('40px "Special Elite"').then(() => document.fonts.load('40px Literata')).catch(() => {}).then(() => {
-      try { view = App.scene3d($('#scene'), home, [...home.querySelectorAll('.slot')]); if (!home.hidden) view.start(); } catch (e) { /* sans WebGL, les icônes restent */ }
-    });
-    s.onerror = () => { asked = false; s.remove(); }; document.head.append(s);
+    App.ui.load3d().then(() => { view = App.scene3d($('#scene'), home, [...home.querySelectorAll('.slot')]); if (!home.hidden) view.start(); }).catch(() => { asked = false; /* sans WebGL, les icônes restent */ });
   }
+  let lib = null;
+  App.ui.load3d = () => lib || (lib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/scene3d.js'; s.onload = ok; s.onerror = () => { lib = null; s.remove(); no(new Error('3D')); }; document.head.append(s); })
+    .then(() => Promise.all(['40px "Special Elite"', '600 40px Literata', '500 40px Literata'].map(f => document.fonts.load(f))).catch(() => {})));
   App.ui.home = on => {
     if (home.hidden === !on) return;
     home.hidden = !on; document.body.classList.toggle('athome', on);

@@ -67,14 +67,14 @@
 
 <section id="reader" hidden tabindex="-1" aria-label="Liseuse" data-view="shelf">
   <div id="shelf">
-    <header><button type="button" class="goHome" aria-label="Accueil" title="Accueil"><svg><use href="#i-home"/></svg></button><h2>Liseuse</h2><button type="button" id="leave">Retour à la machine</button></header>
-    <div class="scroll">
+    <header><button type="button" class="goHome" aria-label="Accueil" title="Accueil"><svg><use href="#i-home"/></svg></button><h2>Liseuse</h2><button type="button" id="leave" aria-label="Retour à la machine"><span>Retour à la </span>machine</button></header>
+    <div class="wall"><canvas id="shelf3d" aria-hidden="true"></canvas><div class="scroll">
       <div class="sect"><h3>Livres</h3><label class="btn main" for="bookFile">Ajouter un livre</label><input type="file" id="bookFile" class="sr" accept=".epub,.txt,.md,application/epub+zip,text/plain,text/markdown" multiple></div>
       <p class="tip">EPUB sans verrou, TXT ou Markdown. Les livres restent sur votre appareil.</p>
       <ul id="shelfBooks" class="covers"></ul>
       <div class="sect"><h3>Mes feuilles tapées</h3></div>
       <ul id="shelfDocs" class="covers"></ul>
-    </div>
+    </div></div>
   </div>
   <div id="book">
     <header>
@@ -123,7 +123,7 @@
     <h2>Liseuse Dactylo</h2>
     <button type="button" class="door" id="hWrite"><i class="slot"><svg><use href="#i-keys"/></svg></i><strong>Écrire</strong><span id="hDoc"></span></button>
     <button type="button" class="door" id="hRead"><i class="slot"><svg><use href="#i-book"/></svg></i><strong>Lire</strong><span id="hBook"></span></button>
-    <nav aria-label="Raccourcis"><button type="button" class="btn" id="hNew">Nouvelle feuille</button><button type="button" class="btn" id="hShelf">Étagère</button><button type="button" class="btn" id="hBox">Boîte</button><button type="button" class="btn" id="hPrefs">Réglages</button></nav>
+    <nav aria-label="Raccourcis"><button type="button" class="tool" id="hNew"><i class="slot"><svg><use href="#i-sheet"/></svg></i><span>Nouvelle feuille</span></button><button type="button" class="tool" id="hShelf"><i class="slot"><svg><use href="#i-book"/></svg></i><span>Étagère</span></button><button type="button" class="tool" id="hBox"><i class="slot"><svg><use href="#i-box"/></svg></i><span>Boîte</span></button><button type="button" class="tool" id="hPrefs"><i class="slot"><svg><use href="#i-prefs"/></svg></i><span>Réglages</span></button></nav>
   </div>
 </section>
 
